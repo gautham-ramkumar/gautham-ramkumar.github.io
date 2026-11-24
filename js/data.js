@@ -140,7 +140,14 @@ export const projects = [
     ],
     stack: ['C++17', 'Eigen', 'CMake', 'ROS 2', 'Python'],
     github: 'https://github.com/gautham-ramkumar/2D-EKF-using-GPS-and-IMU',
-    images: ['images/EKF_trajectory.png', 'images/EKF.png']
+    media: [
+      {
+        src: 'media/ekf_rviz_preview.mp4',
+        poster: 'media/ekf_rviz_preview.jpg',
+        aspect: '984 / 740',
+        caption: 'Live ROS 2 node in RViz: EKF-A (orange, IMU + GPS), EKF-B (green, IMU + wheel speed + GPS), and wheel odometry (blue, no GPS). Grey dots are GPS; yellow is EKF-B 2σ position ellipses. 42 s preview of the full drive; the complete 4× recording is in the repo.'
+      }
+    ]
   },
 
   // 3
