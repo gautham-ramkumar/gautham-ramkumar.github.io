@@ -87,45 +87,46 @@ export const projects = [
   // 1
   {
     slug: 'camera-lidar-calibration',
-    t: 'Camera–LiDAR Temporal Calibration',
-    hook: 'Measures and corrects the time lag between a camera and a LiDAR, without a calibration target.',
+    t: 'Camera–LiDAR Joint Calibration',
+    hook: 'Estimates rotation, translation and time offset together, with per-point LiDAR motion correction and no calibration target.',
     domains: ['estimation', '3d-slam'],
-    date: 'Oct 2025 – Dec 2025',
+    date: 'Oct 2025 – Nov 2026',
     context: 'Final project · EECE7150 Autonomous Field Robotics, Northeastern',
-    problem: 'Fusing camera and LiDAR data only works if the two sensors agree on time. Target-based calibration is tedious and cannot follow latency that shifts while the robot runs, and a naive edge-alignment search can lock onto the wrong answer.',
+    problem: 'Fusing camera and LiDAR data only works if the sensors share a pose and a clock. Estimating them in two stages lets a timing error get absorbed into the translation, and a naive edge-alignment search can lock onto a false offset.',
     approach: [
-      'Built a stamp-first sync pipeline: anchor on the hardware capture timestamps, then let cross-modal edge alignment correct only a small leftover latency.',
-      'Bounded that correction (±50 ms clip) so repetitive scene structure cannot drag the estimate off.',
-      'Checked stability across 15 sliding windows on the huntington dataset (1,500 camera frames, 750 LiDAR scans).'
+      'Solved rotation, translation and time offset together in one optimizer, deskewing every LiDAR edge point along the scan with LiDAR odometry.',
+      'Fitted Brown–Conrady radial distortion (k1, k2) in the same optimization, because the bag had no camera calibration.',
+      'Validated on a 75 s, 4.3 GB real driving recording (huntington.mcap), with a train/held-out split, a frame bootstrap for uncertainty, and cost profiles over ±200 ms.'
     ],
     results: [
-      'Converged to a −19.49 ms offset that stayed within a 1.5 ms band across all 15 windows.',
-      'Caught and rejected a spurious 150 ms alias that an unconstrained search latched onto, keeping a bad timing fix out of the pipeline.'
+      'Held-out edge alignment error of 2.85 px, and 3.52 px on fast turns.',
+      'Time offset +16.9 ± 2.4 ms (bootstrap). The cost profile has a single minimum, which removed a false −120 ms solution.',
+      'The −19.5 ms stamp offset is a phase relative to the camera’s 50 ms frame timing, not a sensor delay. 51 automated tests.'
     ],
     metrics: [
-      { num: '−19.49 ms', label: 'camera–LiDAR offset recovered' },
-      { num: '1.5 ms', label: 'stability band over 15 windows' },
-      { num: '150 ms', label: 'false alias detected and rejected' }
+      { num: '2.85 px', label: 'held-out edge alignment error' },
+      { num: '+16.9 ms', label: 'time offset (bootstrap ± 2.4 ms)' },
+      { num: '3.52 px', label: 'held-out error on fast turns' }
     ],
-    stack: ['C++', 'Python', 'ROS 2', 'GTSAM', 'Open3D', 'OpenCV'],
+    stack: ['Python', 'NumPy', 'SciPy', 'OpenCV', 'MCAP'],
     github: 'https://github.com/gautham-ramkumar/Camera-LiDAR-Temporal-Calibration',
-    images: ['images/Camera_LiDAR.png']
+    images: ['images/Camera_LiDAR.png', 'images/Camera_LiDAR_overlay.png', 'images/Camera_LiDAR_dt_profile.png']
   },
 
   // 2
   {
     slug: 'ekf-localization',
     t: 'GPS–IMU–Wheel EKF Localization',
-    hook: 'A C++ Extended Kalman Filter that keeps a car localized through a 7.7-minute GPS outage.',
+    hook: 'A C++ Extended Kalman Filter that keeps a car localized through a 7.7-minute GPS outage, offline and live in ROS 2.',
     domains: ['estimation'],
-    date: 'Sep 2025 – Oct 2025',
+    date: 'Sep 2025 – Nov 2026',
     context: 'Solo · C++ port of an EECE7150 course project, Northeastern',
     problem: 'GPS is slow and drops out in tunnels and urban canyons. Getting speed by integrating an accelerometer turns any small bias into position error that grows quadratically, so dead reckoning decays fast. The test data: a 51-minute drive on a Lincoln MKZ (Dataspeed drive-by-wire) with a real 7.7-minute GPS outage.',
     approach: [
       'Wrote a 2D EKF in C++17 with Eigen that fuses a 200 Hz IMU, 10 Hz GPS and 50 Hz wheel speed over position, heading, speed and accelerometer bias.',
       'Joseph-form covariance updates keep the filter numerically stable; chi-square gating at 99% confidence rejects bad GPS fixes.',
       'Added a recovery path that inflates the covariance after 10 rejections in a row, so the filter cannot refuse GPS forever after a long outage.',
-      'Matched the original Python version\'s results before adding wheel-speed fusion.'
+      'Ported an earlier Python implementation and reproduced its results, then added a live ROS 2 node with RViz visualization of EKF-A, EKF-B and wheel odometry.'
     ],
     results: [
       'Wheel-speed fusion cut median drift after simulated 30 s outages from 68.83 m to 3.32 m, about 20× less.',
@@ -174,28 +175,29 @@ export const projects = [
   {
     slug: 'structure-from-motion',
     t: '3D Reconstruction via SfM',
-    hook: 'Incremental Structure-from-Motion built from scratch: 24 photos in, 5,500+ 3D points out.',
+    hook: 'Incremental Structure-from-Motion from scratch, in Python and C++, with 0.39 px reprojection error on 24 views.',
     domains: ['3d-slam'],
-    date: 'Oct 2025 – Nov 2025',
+    date: 'Oct 2025 – Nov 2026',
     problem: 'Turning a set of 2D photos into a 3D model is computationally expensive and suffers from scale and gauge ambiguity. This project builds the whole pipeline by hand instead of calling a reconstruction library.',
     approach: [
-      'SIFT features, RANSAC outlier rejection, essential-matrix decomposition and triangulation, with no high-level reconstruction utilities.',
-      'Registered each new view with bidirectional PnP-RANSAC.',
-      'Bundle adjustment in GTSAM with Huber factors and Levenberg–Marquardt optimization.',
-      'Optional SuperPoint + LightGlue learned front end; exports COLMAP-compatible sparse models.'
+      'Implemented the geometry core from scratch: fundamental and essential matrices, pose recovery, triangulation and multi-view tracks.',
+      'Python reference with GTSAM bundle adjustment, plus a C++17 port with Ceres, a command-line pipeline and a test for every module.',
+      'Registered each new view with PnP-RANSAC, rejected low-parallax points with a 1.5° minimum triangulation angle, and exported COLMAP-compatible sparse models.',
+      'Optional SuperPoint + LightGlue learned front end in the Python version.'
     ],
     results: [
-      'Registered all 24 images to one global frame and reconstructed 5,500+ sparse landmarks.',
-      'Bundle adjustment cut the cost by about 60–70%, ending at roughly 3–4 px reprojection RMSE.'
+      'Both pipelines register all 24 cameras. The C++ pipeline reaches 0.39 px final reprojection RMSE (Python: 3.36 px) and leaves no points behind any camera.',
+      'C++ bundle adjustment cuts the cost by 76.8% in the first round; after BA the median / 90th-percentile reprojection error is 0.50 / 1.37 px.',
+      'The 1.5° triangulation-angle filter lets bundle adjustment converge in 34 iterations instead of 96. End-to-end runtime is about 32 s, mostly SIFT matching.'
     ],
     metrics: [
-      { num: '5,500+', label: 'sparse 3D landmarks' },
-      { num: '60–70%', label: 'bundle-adjustment cost reduction' },
-      { num: '3–4 px', label: 'final reprojection RMSE' }
+      { num: '0.39 px', label: 'C++ reprojection RMSE after BA' },
+      { num: '24 / 24', label: 'cameras registered' },
+      { num: '76.8%', label: 'BA cost reduction (C++, round 1)' }
     ],
-    stack: ['Python', 'OpenCV', 'GTSAM', 'Open3D', 'NumPy'],
+    stack: ['Python', 'C++17', 'OpenCV', 'GTSAM', 'Ceres', 'Eigen', 'Open3D', 'CMake'],
     github: 'https://github.com/gautham-ramkumar/3D-Reconstruction-using-SfM',
-    images: ['images/Ground_Truth.png', 'images/Pre_BA.png', 'images/Post_BA.png']
+    images: ['images/SfM_reconstruction.png', 'images/SfM_before_after_ba.png']
   },
 
   // 5
@@ -482,8 +484,8 @@ export const featuredProjectSlugs = [
 export const projectOrder = [
   'ekf-localization',
   'camera-lidar-calibration',
-  'hzd-biped',
   'structure-from-motion',
+  'hzd-biped',
   'semantic-color-constancy',
   'low-light-unet'
 ];
@@ -592,6 +594,7 @@ export const skillGroups = [
       'ROS2',
       'OpenCV',
       'GTSAM',
+      'Ceres',
       'Open3D',
       'PyTorch',
       'TensorRT',
