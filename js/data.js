@@ -379,31 +379,32 @@ export const projects = [
   // 11
   {
     slug: 'backstop',
-    t: 'Backstop — Runtime Failure Detection for VLA Policies',
-    hook: 'A safety layer that spots when a frozen robot policy is failing and stops it early.',
+    t: 'Backstop — Runtime Failure Detection and Grasp Correction for VLA Policies',
+    hook: 'A safety layer that spots when a frozen robot policy is failing, stops it early, and fixes the grasps it would miss.',
     domains: ['robot-learning'],
-    date: 'Aug 2026 – Present',
+    date: 'Aug 2026 – Nov 2026',
     context: 'Solo · Robotics AI Engineer, Chicago Education Advocacy Corporation',
-    status: 'Active',
     problem: 'Vision-Language-Action (VLA) policies turn camera images and an instruction straight into robot actions, and they fail silently: closing the gripper on air, then stalling until a timeout. A frozen policy gives no signal for when its next actions should not be trusted.',
     approach: [
       'Watches a frozen SmolVLA policy in LIBERO simulation and decides whether to trust its next actions, without modifying or retraining it.',
       'Recorded a LeRobot dataset that keeps the full 50-step action chunk and 4 sampled chunks per step, across perturbations (lighting, camera, object pose, distractors, action noise, missing or paraphrased instructions).',
       'Headline guard: action-chunk disagreement combined with a stopwatch, with thresholds set from good runs only under a 5% false-stop budget.',
-      'An OWLv2 missing-object gate checks the scene before the arm moves. Shipped the online guard in Python plus a header-only C++17 port.'
+      'An OWLv2 missing-object gate checks the scene before the arm moves. Shipped the online guard in Python plus a header-only C++17 port.',
+      'Grasp correction: a small camera CNN (both views at 96×96 plus robot state) predicts the gap from the hand to a good grasp point, and adds a capped nudge to the policy\'s actions during the approach, without pausing it. Trained on perturbed runs, then one round of DAgger.'
     ],
     results: [
       'Reproduced a 70.0% SmolVLA baseline on LIBERO-Spatial (100 episodes; all 30 failures are stalls at the 280-step cap).',
       'Ends failing runs 13.4 steps (0.67 s) sooner than a stopwatch on average, at a 4.3% held-out false-stop rate, catching every failure across 20 random splits.',
       'The OWLv2 gate stops 28 of 30 absent-object runs before the arm moves; the C++17 port matches Python bit for bit over 500 episodes.',
-      'Tested two recovery motions: lifting and backing off rescued 1 of 19 failures (change 0), and sending the arm home to retry rescued 3 and spoiled 1 of 20 (+0.10, p = 0.63). Neither is significant; by the time the guard fires the arm has often moved the bowl.'
+      'Tested two recovery motions: lifting and backing off rescued 1 of 19 failures (change 0), and sending the arm home to retry rescued 3 and spoiled 1 of 20 (+0.10, p = 0.63). Neither is significant; by the time the guard fires the arm has often moved the bowl.',
+      'The grasp correction turns 17 of 21 empty-grasp failures into successes, against 2 of 21 with no correction from the same restored scenes (McNemar p = 6e-5). It breaks 6 of 39 good runs, about 2 of them through the grasp itself. Gating it on the guard\'s disagreement score made it worse (6 of 21), so the ungated version is kept.'
     ],
     metrics: [
       { num: '0.67 s', label: 'earlier stop than a stopwatch' },
       { num: '4.3%', label: 'held-out false-stop (5% budget)' },
-      { num: '28/30', label: 'absent-object runs stopped before moving' }
+      { num: '17/21', label: 'missed grasps fixed (2/21 without)' }
     ],
-    stack: ['Python', 'LeRobot', 'SmolVLA', 'LIBERO', 'MuJoCo', 'OWLv2', 'C++17'],
+    stack: ['Python', 'PyTorch', 'LeRobot', 'SmolVLA', 'LIBERO', 'MuJoCo', 'OWLv2', 'DAgger', 'C++17'],
     github: 'https://github.com/gautham-ramkumar/Backstop_VLA',
     report: '/backstop/',
     liveDemo: 'https://huggingface.co/spaces/rgautham20/backstop',

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Backstop — Runtime Failure Detection for VLA Policies · Gautham Ramkumar</title>
-  <meta name="description" content="Backstop watches a frozen VLA policy and stops failing runs 0.67 s sooner than a stopwatch, at a 4.3% held-out false-stop rate.">
+  <title>Backstop — Runtime Failure Detection and Grasp Correction for VLA Policies · Gautham Ramkumar</title>
+  <meta name="description" content="Backstop watches a frozen VLA policy and stops failing runs 0.67 s sooner than a stopwatch, at a 4.3% held-out false-stop rate, and a learned grasp correction turns 17 of 21 failures into successes.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/style.css">
@@ -51,12 +51,12 @@
   <main id="main-container">
     <article class="report">
       <p class="report-kicker mono">Research report  ·  Robot learning</p>
-      <h1>Backstop — Runtime failure detection for VLA policies</h1>
-      <p class="report-dek">A supervisory layer that watches a frozen Vision-Language-Action policy and stops a run that is going wrong earlier than a timeout would.</p>
+      <h1>Backstop — Runtime failure detection and grasp correction for VLA policies</h1>
+      <p class="report-dek">A supervisory layer that watches a frozen Vision-Language-Action policy and stops a run that is going wrong earlier than a timeout would, then fixes the grasps it would miss, without pausing it.</p>
       <p class="report-meta">
         <span>Gautham Ramkumar</span>
         <span>Chicago Education Advocacy Corporation</span>
-        <span>August 2026 – present</span>
+        <span>August – November 2026</span>
         <span>Solo project</span>
       </p>
       <div class="report-actions">
@@ -78,8 +78,8 @@
           <dd>absent-object runs stopped before the arm moves</dd>
         </div>
         <div class="report-metric">
-          <dt>70.0%</dt>
-          <dd>SmolVLA success on LIBERO-Spatial (all 30 failures are stalls)</dd>
+          <dt>17/21</dt>
+          <dd>missed grasps turned into successes (2/21 without correction)</dd>
         </div>
       </dl>
 
@@ -98,7 +98,10 @@
           20 random splits. A separate open-vocabulary detector gate stops
           <strong>28 of 30</strong> runs whose instructed object is absent, before the arm
           moves. Two scripted recoveries were tested when the guard fires; neither helps
-          this policy significantly.
+          this policy significantly. So the fix moved earlier: a small camera-based network
+          adds a capped nudge to the policy's actions during the approach, without pausing
+          it, and turns <strong>17 of 21</strong> empty-grasp failures into successes
+          (2 of 21 without it, McNemar p&nbsp;=&nbsp;6e-5).
         </p>
       </section>
 
@@ -342,6 +345,42 @@
           policy never saw in training. The policy was trained only on clean
           demonstrations, so it has no practice recovering from its own mistakes.
         </p>
+
+        <h3>Grasp correction: fix the miss while it happens</h3>
+        <p>
+          Most failures are empty grasps: the gripper closes a few centimetres beside the
+          bowl, then the policy stalls. Instead of recovering after the stall, a bounded
+          correction is added to the policy's position actions during the approach,
+          like a lane-keeping assist: the policy still drives, and the assist adds a
+          small, capped push towards a good grasp point.
+        </p>
+        <ul>
+          <li><strong>Correction:</strong> <code>a = a<sub>VLA</sub> + clip(0.5·ê / 0.05, ±0.3)</code> on xyz, only while the gripper is open and the predicted gap is under 15&nbsp;cm. Rotation and the gripper command are never changed.</li>
+          <li><strong>Predictor:</strong> a 1&nbsp;MB CNN sees both cameras at 96×96, the robot state and the task. It is trained on approach frames of the perturbed runs, labelled from simulator state, then one round of DAgger on 30 clean episodes outside the test set.</li>
+          <li><strong>Paired controls:</strong> a restored scene is not bit-identical to the recording, so every corrected run is compared with a no-correction run from the same restored scene.</li>
+        </ul>
+        <table>
+          <thead>
+            <tr><th></th><th>failures that succeed (of 21)</th><th>good runs that stay good (of 39)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>No correction</td><td>2</td><td>32</td></tr>
+            <tr><td>Oracle (reads the bowl's true position)</td><td>16 (p&nbsp;=&nbsp;1e-4)</td><td>—</td></tr>
+            <tr><td>Learned, trained near the bowl only (20&nbsp;cm)</td><td>12 (p&nbsp;=&nbsp;0.006)</td><td>37</td></tr>
+            <tr><td><strong>Learned, trained on the whole approach</strong></td><td><strong>17 (p&nbsp;=&nbsp;6e-5)</strong></td><td><strong>33</strong></td></tr>
+            <tr><td>Whole approach, gated by disagreement</td><td>6 (p&nbsp;=&nbsp;0.3)</td><td>35</td></tr>
+          </tbody>
+        </table>
+        <p>
+          The first learned version switched on from 20–30&nbsp;cm out, where it had never
+          seen a frame, and shoved the bowl; training on the whole approach fixed that.
+          Of the 6 good runs it breaks, per-step traces show one is flaky, three lift the bowl
+          and fail later while placing, and two are weak grasps: about 2 in 32 are caused by
+          the grasp itself. Scaling the correction by the guard's disagreement score made it
+          worse, because during the approach disagreement does not tell a miss from a good
+          grasp (per-step AUROC 0.56). Disagreement stays the stop signal, not a correction
+          weight.
+        </p>
       </section>
 
       <section id="limitations">
@@ -350,7 +389,8 @@
           <li>One policy (SmolVLA) on LIBERO in simulation. No real hardware, no policy fine-tuning, no comparison across architectures.</li>
           <li>Every natural failure of this policy is a stall. That makes a stopwatch strong and the signals’ contribution small. A setting whose failures end early — a collision, a drop — would give the signals more to do; the metric is defined so that would show up.</li>
           <li>Onset labels are one reviewer’s judgement, so lead time is a secondary metric.</li>
-          <li>Recovery was tested with two scripted motions on one frozen policy. Re-wording the instruction, a recovery that sets the object down instead of dropping it, and a policy trained on its own corrections are untested.</li>
+          <li>Recovery was tested with two scripted motions on one frozen policy. Re-wording the instruction and a recovery that sets the object down instead of dropping it are untested.</li>
+          <li>The grasp correction covers one failure mode (the bowl grasp) on 21 test failures. Its training labels come from simulator state; a real robot would need motion capture or calibrated cameras to make them.</li>
         </ul>
         <div class="callout">
           <strong>About the live demo.</strong> The dashboard replays these two
