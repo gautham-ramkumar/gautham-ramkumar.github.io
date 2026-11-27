@@ -430,6 +430,14 @@ export const projects = [
         aspect: '960 / 420',
         wide: true,
         caption: 'The guard on the failing run: action-chunk disagreement crosses the frozen 5% line at step 48 (2.4 s) and the guard stops the run; a stopwatch alone would wait until step 140.'
+      },
+      {
+        src: 'media/backstop_grasp_fix.mp4',
+        poster: 'media/backstop_grasp_fix.jpg',
+        fit: 'contain',
+        aspect: '728 / 416',
+        wide: true,
+        caption: 'Grasp correction on the same failing scene: without it (left) the gripper closes beside the bowl and stalls; with the learned nudge (right) it grasps the bowl and the run succeeds at step 70.'
       }
     ]
   },

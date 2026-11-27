@@ -155,6 +155,9 @@ body.report-page #main-container {
   background: #111;
 }
 
+/* Side-by-side clips keep their own shape instead of the square frame. */
+.clip-card video.is-wide { aspect-ratio: auto; }
+
 .clip-card figcaption {
   padding: 0.8rem 1rem 1rem;
   font-size: 0.86rem;
